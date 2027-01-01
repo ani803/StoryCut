@@ -37,6 +37,17 @@ With AI on, Storycut sends representative JPEGs, your brief and shot description
 
 If Ollama or vision analysis fails, the timeline shows a warning and uses visual analysis and template scripts. If an individual script fails, its voiceover is marked **Template**. Verify generated descriptions and narration against your footage.
 
+## Optional sequence ideas from ChatGPT or Claude
+
+Build a cut, select a structure with at least two shots, then click **Sequence ideas** next to Export. Refine the sequencing brief without changing your project settings. For example, try “Start with the celebration, flash back to the preparations and end on a quiet detail.”
+
+- **Use a chat** works without an API key. Review the prompt, copy it into ChatGPT or Claude, and paste the JSON response into **Chat reply**. Click **Preview ideas**. You can also paste a single order such as `3, 1, 2` for three shots.
+- **Use an API key** sends the prompt directly to the selected provider when you click **Send prompt**. Set the Windows environment variable `OPENAI_API_KEY` for OpenAI or `ANTHROPIC_API_KEY` for Claude and restart Storycut. Keys are read by the local Python server. Keep them out of the brief and project files. API charges may apply. Storycut uses [OpenAI structured outputs](https://developers.openai.com/api/docs/guides/structured-outputs) and [Claude structured outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs).
+
+The preview shows up to three alternatives. Each must include the current shots exactly once. For more than 48 shots, Storycut groups neighbouring shots into numbered beats and shows a representative thumbnail for each. Shots within a beat stay together. **Apply order** changes just the selected timeline. **Undo** restores the previous order. Check the voiceover again before export.
+
+Cloud sequencing is optional. Normal builds and Ollama analysis stay local. The prompt includes your sequencing brief, style, structure, numbered shot descriptions and durations. With Ollama enabled, descriptions may contain sensitive scene details. Review the prompt before sharing. Storycut excludes video files, frames, paths, filenames and voiceover fields.
+
 ## What shapes the cut
 
 - Cinematic builds from slower shots toward motion and then settles. Film favours longer takes. Vintage favours shorter, brighter fragments. Colour grades and transitions are suggestions only.

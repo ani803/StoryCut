@@ -459,7 +459,7 @@ async function init() {
   try {
     const status = await call('status')
     building = status.status==='busy'
-    restore(saved.brief || status.brief || defaults)
+    restore(saved.brief || status.brief || status.result?.brief || defaults)
     showFiles(status.files)
     if (status.result) loadProject(status.result,saved)
     busy = false
@@ -469,8 +469,6 @@ async function init() {
     else if (status.status==='error') $('message').textContent = status.message
   } catch (e) { $('message').textContent = e.message }
 }
-init()
-
 // Suggestions are a separate, explicit action. Building a cut never calls a cloud API.
 let advice = null
 function advicePayload(action) {
@@ -506,6 +504,7 @@ $('sequence').onclick = async () => {
   setupAdvice(true)
   $('sequenceSetup').inert = true
   $('sequenceBrief').value = $('idea').value
+  $('sequenceStatus').textContent = ''
   $('sequenceReply').value = ''
   $('copyPrompt').textContent = 'Copy prompt'
   $('promptDetails').open = false
@@ -598,12 +597,17 @@ $('getIdeas').onclick = async () => {
   else payload.reply = $('sequenceReply').value
   $('sequenceSetup').inert = true
   $('sequenceStatus').textContent = api ? 'Waiting for sequencing ideas…' : 'Checking the proposed orders…'
+  $('sequenceStatus').scrollIntoView({block:'nearest'})
   try {
     const result = await call('sequence',payload)
     if (current===advice) previewIdeas(result.ideas)
   } catch (err) {
-    if (current===advice) $('sequenceStatus').textContent = err.message
+    if (current===advice) {
+      $('sequenceStatus').textContent = err.message
+      $('sequenceStatus').scrollIntoView({block:'nearest'})
+    }
   } finally {
     if (current===advice) $('sequenceSetup').inert = false
   }
 }
+init()
