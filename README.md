@@ -6,10 +6,16 @@ Build a first cut from local video files and import it into DaVinci Resolve Free
 
 1. Extract the whole ZIP into a writable folder, for example Documents/Storycut. Use 64-bit Python 3.12 for Windows with Tcl/Tk, pip and the Python launcher enabled. Get Python from https://www.python.org/downloads/windows/ if needed.
 2. Double-click Start.cmd. It creates a private .venv and downloads PyAV, NumPy and Pillow from your configured Python package index. Keep the terminal open. If no browser opens, copy its local URL into Edge or Chrome.
-3. Choose videos. Hold Ctrl to select several from the same folder. Choosing again replaces the set. Start with a few short, constant-frame-rate MP4 or MOV files. The order returned by the file picker determines source order.
-4. Try 20 seconds, Vintage, and “Old friends on our last walk around campus.” Select Analyse & build cuts. A cached scan is reused until you reselect footage. Reselect if you replace files. The default uses visual features and keyword templates. For scene-specific writing, enable local AI below.
-5. Compare the three story structures. Scroll sideways for more shots. Use the arrows to reorder or × to remove. Reset restores the current shot list. Edit each suggested voiceover directly. Use a line break per subtitle. Changes to the brief require a new analysis, which resets manual edits. Export before closing or reloading.
+3. Select **Choose videos**. Hold Ctrl to select several files. **Add videos** appends clips from other folders, skipping duplicate paths. Use × on a thumbnail to remove a clip from the project. Start with a few short, constant-frame-rate MP4 or MOV files. The file picker determines source order.
+4. Choose a target duration or enter a custom length in whole seconds. Try 15s, Vintage, and “Old friends on our last walk around campus.” Select **Build 3 cuts** or press **Ctrl + Enter**. The default uses visual features and keyword templates. For scene-specific writing, enable local AI below.
+5. Switch between the three story structures. Scroll sideways for more shots. Drag shots or use the arrows to reorder. Use × to remove a shot, **Undo** to reverse the last shot edit, or **Reset shots** to restore the original order. Each structure keeps its own edits and voiceover. Use one line per subtitle.
 6. Export for Resolve and choose a parent directory. Each export creates a new timestamped folder. Keep your originals in place.
+
+### Editing and recovery
+
+Changing settings leaves the current timeline available for export. **Rebuild 3 cuts** applies your changes and replaces the previous edits on success. Cancel waits for the current scan step or Ollama request to finish. A cancelled or failed rebuild leaves the previous cut available. Adding or removing source files clears all three cuts.
+
+Storycut remembers the settings, chosen structure, shot order and narration when you reload the same tab with browser session storage available. The server holds one project in memory. Use one tab per session and export before closing. Keep the **static** folder beside **app.py** when moving the app.
 
 ## Bring the edit into Resolve
 
@@ -23,11 +29,13 @@ Import Voiceover.srt separately into the Media Pool and drag it onto a subtitle 
 
 Close the previous Storycut terminal and launch Start.cmd from this new extracted folder. Open Ollama for Windows. Storycut lists compatible local vision models at startup. Auto-detect prefers gemma4:12b, then loaded vision models, then other installed vision models alphabetically. It checks again on analysis. Selecting a model in Ollama Chat does not set the Storycut dropdown. No model is downloaded by Storycut.
 
-Click Refresh after installing a model. Test vision sends a generated solid red sample to the selected model and checks the response. A pass turns on Local AI director. You can also tick the checkbox directly. The selected model handles both analysis and writing. Large models can run slowly on limited GPU memory.
+Click the Ollama status in the header or the gear next to the model to open **Local models**. Click **Refresh** after installing a model. **Test vision** checks the selected model with a generated red image and leaves the AI switch unchanged. Turn on **Local AI director** to use auto-detection. Selecting a model explicitly also switches AI on. The selected model handles both analysis and writing. Large models can run slowly on limited GPU memory.
 
-If missing, run ollama list in PowerShell. If gemma4:12b is absent, run ollama pull gemma4:12b. Update Ollama if the model is installed but lacks vision capabilities in the listing. Known cloud models and text-only models are excluded. If Ollama is offline, uncheck Local AI director and re-run for template mode.
+If missing, run `ollama list` in PowerShell. To install the preferred model yourself, run `ollama pull gemma4:12b`. Update Ollama if an installed vision model lacks vision capabilities in the listing. Known cloud models and text-only models are excluded. Discovery runs in the background. You can import and build with AI off immediately.
 
-Enable Local AI director before analysis. Storycut sends representative JPEGs, your brief and shot descriptions to the local Ollama endpoint at 127.0.0.1 port 11434. It uses one model call per candidate plus three for writing. Try short clips first. Close other GPU-heavy apps if memory is tight. Without a working model you get a warning and fallback templates. There is no remote inference endpoint in Storycut. Verify all generated descriptions and scripts.
+With AI on, Storycut sends representative JPEGs, your brief and shot descriptions to the local Ollama endpoint at 127.0.0.1 port 11434. It uses one call per uncached candidate plus three for writing. It reuses scans for files with unchanged size and modification time. Changing only duration also reuses recent vision scores for the same images, model, style and brief. Try short clips first. Close other GPU-heavy apps if memory is tight.
+
+If Ollama or vision analysis fails, the timeline shows a warning and uses visual analysis and template scripts. If an individual script fails, its voiceover is marked **Template**. Verify generated descriptions and narration against your footage.
 
 ## What shapes the cut
 
@@ -48,4 +56,4 @@ Run the included synthetic media tests from that folder with
 
     .\.venv\Scripts\python.exe -m unittest -v
 
-The tests check source bounds, non-overlap, frame timing, chronological ordering, XML parsing, timecode and simulated model responses. They do not launch Resolve or a real AI model.
+The tests cover source selection, scan reuse, source bounds, non-overlap, timing, XML, reordered exports, cancellation, model selection and simulated model failures. They do not launch Resolve or a real AI model.

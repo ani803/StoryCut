@@ -43,7 +43,7 @@ def scan(path,notify=lambda msg:None):
         for n,frame in enumerate(c.decode(v)):
             if n%max(1,round(float(fps)*.4)): continue
             t=n/float(fps)
-            if len(samples)%75==0: notify(f'{Path(path).name}  ·  {int(t)}s scanned')
+            if len(samples)%12==0: notify(f'{Path(path).name}  ·  {int(t)}s scanned')
             img=frame.reformat(width=320,height=180,format='rgb24').to_image()
             if frame.rotation: img=img.rotate(frame.rotation,expand=True)
             img=img.resize((min(360,max(60,round(180*v.codec_context.width/v.codec_context.height))),180)) if frame.rotation%180==0 else img.resize((max(60,round(180*v.codec_context.height/v.codec_context.width)),180))
@@ -148,8 +148,11 @@ def prepare(paths,idea,style,seconds,ai,notify=lambda m:None,cached=None,model=N
             warnings.append('Vision unavailable. Using visual analysis and templates. '+str(e)[:160])
     d['scripts']=[]
     d['script_ai']=[]
+    d['plans']=[]
     for route,name in enumerate(ROUTES):
-        cuts=plan(d,route)
+        notify(f'Arranging cut {route+1} of {len(ROUTES)}')
+        cuts=plan(d,route,notify)
+        d['plans'].append(cuts)
         selected=[shots[c['id']] for c in cuts]
         energy=max(s['motion'] for s in selected)
         focus='the rush' if energy>.45 else 'the quiet'
@@ -173,7 +176,11 @@ def prepare(paths,idea,style,seconds,ai,notify=lambda m:None,cached=None,model=N
             notify(f'Writing script {route+1} of 3')
             try:
                 description=' | '.join(s['label'] for s in selected)[:3200]
-                r=ask(model,f'Write a distinctive short {style} voiceover in English. Story arc: {name}. Brief: {idea}. Ordered shots: {description}. Ground it in visible details. Maximum {max(3,int(sum(c["length"] for c in cuts)/15))} words total. Return JSON {{"lines":["..."]}} with 1 to 4 short sentences.')
+                limit=max(3,int(sum(c["length"] for c in cuts)/15))
+                r=ask(model,f'Write a short {style} voiceover in English. Story arc: {name}. '
+                      f'Brief: {idea}. Ordered shots: {description}. '
+                      'Use concrete details from the shots. Do not invent people, places or events. '
+                      f'Maximum {limit} words total. Return JSON {{"lines":["..."]}} with 1 to 4 short sentences.')
                 if not isinstance(r.get('lines'),list) or not r['lines'] or not all(
                     isinstance(line,str) and line.strip() for line in r['lines']):
                     raise ValueError('Empty or invalid script')
@@ -185,7 +192,7 @@ def prepare(paths,idea,style,seconds,ai,notify=lambda m:None,cached=None,model=N
         d['scripts'].append('\n'.join(lines))
     return d
 
-def plan(d,route):
+def plan(d,route,notify=None):
     pace,energy,_=STYLES[d['style']]
     shots=d['shots']; media=d['media']
     available={i:s['start'] for i,s in enumerate(shots)}
@@ -200,6 +207,8 @@ def plan(d,route):
         base.append(s['quality']*.65+s['fit']+bool(keys&tokens)*.55)
     caps={i:capacity(i) for i in available}
     while out<target:
+        if notify and len(cuts)%100==99:
+            notify(f'Arranging cut {route+1} · {len(cuts)} shots')
         phase=min(3,int(out*4/target))
         want=round(pace[phase]*30)
         if route==1 and not cuts:want=min(60,want)
@@ -237,9 +246,9 @@ def stamp(frame):
     return f'{ms//3600000:02}:{ms//60000%60:02}:{ms//1000%60:02},{ms%1000:03}'
 def export(d,route,order,script,folder):
     if type(route)!=int or not 0<=route<len(ROUTES):raise ValueError('Choose a story structure')
-    cuts=plan(d,route)
+    cuts=d['plans'][route]
     if not order or len(set(order))!=len(order) or not all(type(i)==int and 0<=i<len(cuts) for i in order):raise ValueError('Invalid shot list')
-    cuts=[cuts[i] for i in order]
+    cuts=[cuts[i].copy() for i in order]
     media=d['media']; shots=d['shots']
     total=sum(c['length'] for c in cuts)
     sub=ET.SubElement

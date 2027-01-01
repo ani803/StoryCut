@@ -1,109 +1,203 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1">
-<title>Storycut • Edit desk</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#101214;color:#ecebe5;font:15px/1.5 "Segoe UI",sans-serif;--lime:#d4f595;--quiet:#abb2b6;--edge:#363b40}header,main{max-width:1480px;margin:auto;padding:22px 4%}header,.row{display:flex;align-items:center;justify-content:space-between;gap:12px}header{border-bottom:1px solid var(--edge)}b{font-size:21px;letter-spacing:-.7px}b span,.accent{color:var(--lime)}small,.hint{font-size:13px;color:var(--quiet)}main{display:grid;grid-template-columns:300px 1fr;gap:38px}aside{border-right:1px solid var(--edge);padding-right:28px}section{min-width:0}h1{font:normal 44px/1.1 Georgia;margin:14px 0;letter-spacing:-1.4px}h2{font-size:19px;margin:4px 0 12px}label,.cap{display:block;font-size:11px;font-weight:600;letter-spacing:1.6px;text-transform:uppercase;color:var(--quiet);margin:22px 0 8px}button,select,input,textarea{font:inherit;color:inherit;border:1px solid #42474c;background:#1c2023;border-radius:8px;padding:11px;width:100%}button{cursor:pointer;font-weight:600}button:hover{border-color:var(--lime)}button:disabled{opacity:.45;cursor:default}textarea{resize:vertical}input[type=checkbox]{width:auto;accent-color:var(--lime)}.primary{background:var(--lime);color:#182014;border:0}.primary:hover{background:#e4ffb5}.group{margin:18px 0}.note{background:#20252a;padding:14px 17px;border-radius:10px;color:#ccd2d5;margin:16px 0}#empty{padding:8% 6%;background:radial-gradient(ellipse at top right,#303a32,transparent 70%),#191c1f;border:1px solid var(--edge);border-radius:16px;margin-top:18px}#empty p{max-width:510px;color:#c5cacc}.scene{display:flex;gap:8px;margin:38px 0 12px;align-items:end}.scene div{border-radius:6px;background:linear-gradient(155deg,#8fabb0 0 43%,#435f5b 43% 56%,#23332f 56%);height:108px;flex:3}.scene div:nth-child(2){background:radial-gradient(circle at 60% 45%,#ffdc91 0 14%,transparent 15%),linear-gradient(#b77457,#efb985 65%,#604441 65%);flex:2}.scene div:nth-child(3){background:linear-gradient(30deg,#364739 36%,transparent 36%),linear-gradient(150deg,#86988a 48%,#516761 48%);flex:4}.scene div:nth-child(4){background:linear-gradient(#645974,#d99479 68%,#36334c 68%);flex:2}#film{display:flex;overflow-x:auto;gap:10px;padding:6px 0 15px;scrollbar-color:#535d5f #191c1f}.shot{flex:0 0 200px;background:#1e2225;border-radius:9px;overflow:hidden;display:flex;flex-direction:column}.shot img{width:100%;height:114px;object-fit:contain;background:#080a0c}.shot p{margin:9px 12px;font-size:13px;overflow-wrap:anywhere}.shot .row{margin:auto 9px 9px;gap:5px}.shot button{padding:4px}#routes button{font-size:13px;min-height:56px}.chosen{border-color:var(--lime);color:var(--lime);background:#293325}#message,#files,#saved{overflow-wrap:anywhere;margin-top:12px;font-size:13px}#warning{color:#ffce92;white-space:pre-line}#bar{height:9px;border-radius:4px;overflow:hidden;display:flex;gap:2px;background:#222628}#bar i{background:#a2c1bb}#bar i:nth-child(odd){background:var(--lime)}#export{width:auto}#script{font:19px/1.55 Georgia;padding:15px}#files{max-height:100px;overflow:auto}#message{color:var(--lime)}@media(max-width:800px){main{grid-template-columns:1fr}aside{border:0;padding:0}h1{font-size:34px}}
-</style>
-<header><b><span>◩</span> Storycut</b><small>Local edit desk &nbsp; / &nbsp; DaVinci Resolve</small></header>
-<main><aside>
-<h2>Creative brief</h2>
-<label>01 &nbsp; Footage</label><button id=pick>＋ Choose videos</button><div id=files class=hint>Select one or more original clips.</div>
-<label for=seconds>02 &nbsp; Target length · seconds</label><input id=seconds type=number min=1 max=7200 value=30>
-<label for=style>03 &nbsp; Editing style</label><select id=style><option>Cinematic</option><option>Film</option><option>Vintage</option></select><p id=mood class=hint></p>
-<label for=idea>04 &nbsp; Script idea</label><textarea id=idea rows=4 maxlength=800 placeholder="A last evening with friends before we all move away…"></textarea>
-<div class=group><input id=ai type=checkbox> Local AI director<br><label for=model style="margin-top:9px">Ollama vision model</label>
-<select id=model><option value=auto>Auto-detect</option></select>
-<div class=row style="margin:8px 0"><button id=refresh>Refresh</button><button id=check>Test vision</button></div>
-<small role=status id=connection style="overflow-wrap:anywhere"></small></div>
-<button class=primary id=run>Analyse & build cuts</button><div role=status id=message></div>
-</aside><section>
-<div id=empty><span class="cap accent">From footage to first cut</span><h1>Find the story<br>in your shots.</h1><p>Choose your footage and set a brief. Compare three sequences, refine the voiceover and send an editable cut to Resolve via FCPXML.</p><div class=scene><div></div><div></div><div></div><div></div></div><small>Local analysis &nbsp; · &nbsp; Original files stay untouched</small></div>
-<div id=results hidden>
-<div class=row><h2 id=duration></h2><button id=export class=primary>Export for Resolve</button></div>
-<div id=saved class=accent></div><p id=warning></p>
-<div class=cap>Story structure</div><div id=routes class=row></div>
-<div class=note id=tip></div><div id=bar></div>
-<div id=film></div>
-<div class=row><small>Arrows move shots. × removes one.</small><button id=reset style="width:auto;padding:6px 10px">Reset shots</button></div>
-<label for=script id=scriptLabel>Suggested voiceover</label><textarea rows=4 id=script></textarea><small id=reading></small>
-<p class=hint>Each line becomes a timed subtitle. Clear the text to skip subtitles. After changing shot order, check that the script still fits.</p>
-</div></section></main>
-<script>
-const $=id=>document.getElementById(id),names=['Build to a reveal','Start with action','Follow the day']
-let project,route=0,orders,dirty=false
-async function call(path,data={}){
- const res=await fetch('/'+path,{method:'POST',headers:{'X-Key':location.pathname.slice(1)},body:JSON.stringify(data)})
- if(!res.ok)throw Error('Reopen Storycut from the terminal link.')
- const o=await res.json();if(o.error)throw Error(o.error);return o
-}
-function busy(on){document.querySelectorAll('aside button,aside input,aside textarea,aside select,#export').forEach(el=>el.disabled=on)}
-let models=[]
-function modelStatus(){
- const m=models.find(x=>x.name===$('model').value)||models[0]
- $('connection').textContent=m?'Using '+m.name+(m.running?' · loaded':' · installed'):'No compatible model. Check ollama list.'
-}
-async function discover(){
- busy(true);$('connection').textContent='Checking Ollama…'
- const last=$('model').value
- $('model').replaceChildren(new Option('Auto-detect','auto'))
- try{
-   models=(await call('models')).models
-   for(const m of models)$('model').add(new Option(m.name+(m.running?' (loaded)':''),m.name))
-   if(models.some(x=>x.name===last))$('model').value=last
-   else if(last!=='auto')$('model').dispatchEvent(new Event('input'))
-   modelStatus()
- }catch(e){models=[];$('connection').textContent=e.message}
- finally{busy(false);$('export').disabled=dirty}
-}
-$('refresh').onclick=discover
-$('model').onchange=()=>{modelStatus();$('ai').checked=true}
-$('check').onclick=async()=>{
- busy(true);$('connection').textContent='Testing a sample image. First load can take a few minutes…'
- try{
-  const r=await call('check',{model:$('model').value})
-  $('connection').textContent='Vision test passed · '+r.name
-  if(!$('ai').checked){$('ai').checked=true;$('ai').dispatchEvent(new Event('input'))}
- }catch(e){$('connection').textContent=e.message}
- finally{busy(false);$('export').disabled=dirty}
-}
-function hint(){$('mood').textContent=['Slow opening, rising motion, quiet ending.','Longer takes and continuity in source order.','Short, bright fragments with a slower finish.'][$('style').selectedIndex]}
-hint()
-for(const e of document.querySelectorAll('aside input,aside textarea,aside select')) e.oninput=()=>{hint();if(project){$('message').textContent='Brief changed. Analyse again to apply.';$('export').disabled=true;dirty=true}}
-$('pick').onclick=async()=>{busy(true);try{let a=await call('pick');if(a.length){$('files').textContent=a.length+' selected · '+a.join(', ');$('results').hidden=true;$('empty').hidden=false;$('message').textContent='';project=null}}catch(e){$('message').textContent=e.message}finally{busy(false);$('export').disabled=dirty}}
-$('run').onclick=async()=>{
- if(!$('seconds').reportValidity())return
- busy(true);$('results').hidden=true;$('empty').hidden=false;$('message').textContent='Starting analysis…';$('saved').textContent=''
- try{
- await call('run',{seconds:+$('seconds').value,idea:$('idea').value.trim(),style:$('style').value,model:$('model').value,ai:$('ai').checked})
- while(true){
- await new Promise(r=>setTimeout(r,500));const p=await call('status');$('message').textContent=p.message
- if(p.status==='error')throw Error(p.message)
- if(p.status==='ready'){project=p;dirty=false;orders=p.boards.map(b=>b.map((_,i)=>i));$('message').textContent=p.ai?'Local vision complete · '+p.model:'Visual analysis complete · template scripts';$('empty').hidden=true;$('results').hidden=false;show(0);break}
- }
- }catch(e){$('message').textContent=e.message}finally{busy(false)}
-}
-function add(parent,tag,text){let el=document.createElement(tag);el.textContent=text;parent.append(el);return el}
-function show(r){
- route=r;$('routes').replaceChildren();$('saved').textContent=''
- names.forEach((s,i)=>{let btn=add($('routes'),'button',s);btn.onclick=()=>show(i);if(r===i)btn.className='chosen'})
- $('script').value=project.scripts[r];$('tip').textContent=project.tip;$('scriptLabel').textContent=project.ai?'Suggested voiceover · local AI':'Voiceover starter · template';draw()
-}
-function readtime(){let n=$('script').value.trim().split(/\s+/).filter(Boolean).length;$('reading').textContent=n+' words · about '+Math.ceil(n/2.3)+' s spoken'+(n/2.3>total()?' · Trim for this cut':'')}
-function total(){return orders[route].reduce((a,i)=>a+project.boards[route][i].length,0)/30}
-$('script').oninput=()=>{project.scripts[route]=$('script').value;readtime()}
-function draw(){
- let film=$('film'),scroll=film.scrollLeft;film.replaceChildren();$('bar').replaceChildren();let order=orders[route],t=0
- $('duration').textContent=total().toFixed(2)+' s / '+order.length+' shots'
- $('warning').textContent=[...project.warnings,...(total()<project.seconds?['Below target. Add footage or restore removed shots.']:[])].join('\n')
- order.forEach((i,j)=>{
- let s=project.boards[route][i],el=add(film,'div','');el.className='shot';let img=add(el,'img','');img.src='data:image/jpeg;base64,'+s.thumb;img.alt=s.label
- add(el,'p',(t/30).toFixed(2)+'s  /  '+(s.length/30).toFixed(2)+'s long').className='accent';t+=s.length
- add(el,'p',s.name+' · in '+s.start+'s').className='hint';add(el,'p',s.label)
- let row=add(el,'div','');row.className='row'
- ;['←','→','×'].forEach((a,k)=>{let b=add(row,'button',a);b.title=['Move earlier','Move later','Remove'][k];b.disabled=k===0&&j===0||k===1&&j===order.length-1||k===2&&order.length===1;b.onclick=()=>{order.splice(j,1);if(k<2)order.splice(j+(k?1:-1),0,i);draw()}})
- add($('bar'),'i','').style.flex=s.length
- });film.scrollLeft=scroll;readtime()
-}
-$('reset').onclick=()=>{orders[route]=project.boards[route].map((_,i)=>i);draw()}
-$('export').onclick=async()=>{busy(true);try{let x=await call('export',{route,order:orders[route],script:$('script').value});$('saved').textContent=x.folder?'Saved to '+x.folder+' · In Resolve use File → Import → Timeline.':''}catch(e){$('saved').textContent=e.message}finally{busy(false)}}
-discover()
-</script></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Storycut · Edit desk</title>
+  <link rel="stylesheet" href="/static/editor.css">
+  <script defer src="/static/editor.js"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap row">
+      <div class="row brand">
+        <svg viewBox="0 0 40 36" aria-hidden="true">
+          <path fill="#b49aff" d="M3 6a4 4 0 0 1 4-4h24L21 12H3z"/>
+          <path fill="#956aff" d="M3 15h17L9 26H3z"/>
+          <path fill="#c8afff" d="M34 7a3 3 0 0 1 3 3v20a4 4 0 0 1-4 4H7z"/>
+          <path fill="#14141b" d="M25 21l7 4-7 4z"/>
+        </svg>
+        Storycut
+        <span class="desk">Edit desk</span>
+      </div>
+      <div class="row tools">
+        <button id="connection" class="plain" title="Manage local models"><i></i><span id="status">Checking Ollama</span></button>
+        <button id="guide" class="plain"><span data-icon="help"></span><span>Quick guide</span></button>
+      </div>
+    </div>
+  </header>
+  <main class="wrap">
+    <section id="sources" aria-label="Source footage" class="panel">
+      <div id="empty">
+        <div>
+          <h1>Start with your footage</h1>
+          <p>Turn your clips into three editable cuts<br>for DaVinci Resolve.</p>
+          <button class="primary" id="pick"><span data-icon="folder"></span>Choose videos</button>
+          <div class="formats">MP4, MOV, MKV, AVI and more</div>
+        </div>
+      </div>
+      <div id="bin" hidden>
+        <div class="row head">
+          <h2><span data-icon="film"></span>Footage <small id="count"></small></h2>
+          <button id="add"><span data-icon="plus"></span>Add videos</button>
+        </div>
+        <div id="files"></div>
+      </div>
+    </section>
+
+    <aside class="panel">
+      <form id="settings">
+        <div class="row head">
+          <h2><span data-icon="settings"></span>Cut settings</h2>
+          <button type="button" class="plain" id="defaults" title="Restore default cut settings"><span data-icon="reset"></span>Reset</button>
+        </div>
+        <fieldset id="inputs">
+          <div>
+            <div class="row label"><label for="seconds">Target duration</label></div>
+            <div class="row" id="presets" role="group" aria-label="Target duration">
+              <button type="button" data-sec="15">15s</button>
+              <button type="button" data-sec="30" aria-pressed="true">30s</button>
+              <button type="button" data-sec="60">60s</button>
+              <button type="button" id="custom">Custom</button>
+            </div>
+            <div id="customRow" class="row" hidden>
+              <input type="number" id="seconds" aria-label="Duration in seconds" required min="1" max="7200" value="30">
+              <label for="seconds">seconds</label>
+            </div>
+          </div>
+          <div>
+            <div class="label" id="styleLabel">Editing style</div>
+            <div class="row" id="styles" role="group" aria-labelledby="styleLabel">
+              <button type="button" aria-pressed="true" data-style="Cinematic"><i></i>Cinematic</button>
+              <button type="button" data-style="Film"><i></i>Film</button>
+              <button type="button" data-style="Vintage"><i></i>Vintage</button>
+            </div>
+            <small id="mood"></small>
+          </div>
+          <div>
+            <div class="row label"><label for="idea">Story brief <small>Optional</small></label><small id="counter">0 / 800</small></div>
+            <textarea id="idea" rows="3" maxlength="800" placeholder="A quiet road trip through the mountains, ending with a sunset…"></textarea>
+          </div>
+          <div id="director">
+            <div class="row">
+              <label for="ai" class="row"><span data-icon="sparkles"></span>Local AI director</label>
+              <input type="checkbox" role="switch" id="ai" aria-label="Local AI director">
+            </div>
+            <small id="aiHint">Use Ollama for shot selection and voiceover.</small>
+            <div class="row models">
+              <span data-icon="cpu"></span>
+              <select id="model" aria-label="Ollama vision model"><option value="auto">Auto-detect</option></select>
+              <button type="button" class="plain" id="manage" title="Model settings and vision test" aria-label="Model settings and vision test"><span data-icon="gear"></span></button>
+            </div>
+          </div>
+        </fieldset>
+        <div id="actions">
+          <div role="status" id="pending"></div>
+          <div role="status" id="message"></div>
+          <button class="primary" id="run" disabled><span data-icon="wand"></span><span id="buildText">Build 3 cuts</span></button>
+        </div>
+      </form>
+    </aside>
+
+    <section id="timeline" class="panel" aria-label="Timeline">
+      <div class="row head">
+        <h2><span data-icon="timeline"></span>Timeline</h2>
+        <div class="row timelineTools">
+          <button id="sequence" disabled title="Build a cut with at least two shots to ask ChatGPT or Claude"><span data-icon="sparkles"></span>Sequence ideas</button>
+          <button id="export" disabled><span data-icon="export"></span>Export for Resolve</button>
+        </div>
+      </div>
+      <div id="saved" role="status"></div>
+      <div id="working" hidden>
+        <div class="row"><strong>Building your cuts</strong><button id="cancel">Cancel</button></div>
+        <p id="progress" role="status"></p>
+        <progress aria-label="Building cuts"></progress>
+      </div>
+      <div id="edit">
+        <div id="routes" class="row" role="group" aria-label="Story structure" hidden></div>
+        <div id="ruler">
+          <div class="row" id="ticks"></div>
+          <div id="track"><span data-icon="film"></span><span id="trackHint">Your shots will appear here</span></div>
+          <div id="bar" hidden></div>
+        </div>
+        <div class="row meta">
+          <div class="row time"><span data-icon="clock"></span><strong id="duration">00:00</strong> / <span id="target">00:30</span></div>
+          <span id="shotCount"></span>
+          <span>1080p <b>·</b> 30 fps</span>
+        </div>
+        <div id="results" hidden>
+          <p id="warning"></p>
+          <div id="film" aria-label="Ordered shots"></div>
+          <div class="row" id="editTools">
+            <small>Drag shots or use the arrows to reorder.</small>
+            <button class="plain" id="undo"><span data-icon="undo"></span>Undo</button>
+            <button class="plain" id="reset"><span data-icon="reset"></span>Reset shots</button>
+          </div>
+          <div class="row label"><label for="script">Voiceover</label><small id="scriptSource"></small></div>
+          <textarea id="script" rows="4" maxlength="16000"></textarea>
+          <small id="reading"></small>
+          <p class="hint">One subtitle per line. Clear to skip subtitles.</p>
+          <details><summary>Editing direction</summary><p id="tip"></p></details>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap row"><span data-icon="lock"></span>Video files stay on your computer</footer>
+
+  <dialog id="adviser" aria-labelledby="adviserTitle">
+    <div class="row head"><h2 id="adviserTitle"><span data-icon="sparkles"></span>Sequence ideas</h2><button class="plain close" aria-label="Close"><span data-icon="x"></span></button></div>
+    <p id="sequenceContext"></p>
+    <div id="sequenceSetup">
+      <label for="sequenceBrief">Sequencing brief</label>
+      <textarea rows="2" id="sequenceBrief" maxlength="800" placeholder="Open with the most energetic shot and end on a quiet detail…"></textarea>
+      <div class="row" id="sequenceModes" role="group" aria-label="How to get ideas">
+        <button id="chatMode" aria-pressed="true">Use a chat</button>
+        <button id="apiMode" aria-pressed="false">Use an API key</button>
+      </div>
+      <div id="chatOptions">
+        <p>Copy the prompt into ChatGPT or Claude, then paste the reply below. No API key needed.</p>
+        <button id="copyPrompt">Copy prompt</button>
+      </div>
+      <div id="apiOptions" hidden>
+        <label for="provider">Provider</label>
+        <select id="provider"><option value="openai">ChatGPT · OpenAI API</option><option value="anthropic">Claude · Anthropic API</option></select>
+        <p id="apiHint" class="hint"></p>
+      </div>
+      <details id="promptDetails">
+        <summary>Review prompt and shot descriptions</summary>
+        <textarea readonly rows="6" aria-label="Sequencing prompt" id="promptText"></textarea>
+      </details>
+      <div id="pasteOptions">
+        <label for="sequenceReply">Chat reply</label>
+        <textarea id="sequenceReply" rows="3" maxlength="64000" placeholder="Paste the JSON reply or an order like 3, 1, 2"></textarea>
+      </div>
+      <small>Only the prompt is shared when you send it. It includes the brief, style, structure, descriptions and durations. Video, thumbnails, filenames and voiceover stay local.</small>
+      <button id="getIdeas" class="primary">Preview ideas</button>
+    </div>
+    <div id="sequenceStatus" role="status"></div>
+    <div id="suggestions" hidden></div>
+    <button id="backToPrompt" hidden>Back to prompt</button>
+  </dialog>
+
+  <dialog id="modelPanel" aria-labelledby="modelTitle">
+    <div class="row head"><h2 id="modelTitle"><span data-icon="cpu"></span>Local models</h2><button class="plain close" aria-label="Close"><span data-icon="x"></span></button></div>
+    <p>Ollama runs on this computer. With AI enabled, the selected vision model receives still frames and your brief to rank shots and write scripts.</p>
+    <label for="modelChoice">Vision model</label>
+    <select id="modelChoice"></select>
+    <p id="modelInfo" role="status"></p>
+    <div class="row"><button id="refresh"><span data-icon="refresh"></span>Refresh</button><button class="primary" id="check">Test vision</button></div>
+    <p class="hint">The test uses a generated sample. Turn on Local AI director in Cut settings to use the model. You can always build cuts with AI off.</p>
+  </dialog>
+  <dialog id="help" aria-labelledby="helpTitle">
+    <div class="row head"><h2 id="helpTitle">Quick guide</h2><button class="plain close" aria-label="Close"><span data-icon="x"></span></button></div>
+    <ol>
+      <li><strong>Choose videos.</strong> Select multiple files with Ctrl. Add more from other folders. Originals stay in place.</li>
+      <li><strong>Set your cut.</strong> Pick a duration and style. Describe the story or leave the brief blank. Enable Local AI director for scene-aware writing. The first model load can take a few minutes.</li>
+      <li><strong>Build and compare.</strong> Press Ctrl + Enter to build. Select a structure, reorder shots and edit the voiceover. The timeline shows representative stills. Check timing and AI descriptions before finishing.</li>
+      <li><strong>Sequence ideas.</strong> With two or more shots, ask ChatGPT or Claude for alternate orders. Review the prompt and the suggestions before applying one. Undo restores the previous order.</li>
+      <li><strong>Export for Resolve.</strong> Choose a parent folder. In Resolve use File → Import → Timeline and open Rough cut.fcpxml. Import Voiceover.srt separately for subtitles.</li>
+    </ol>
+    <p class="hint">Keep the terminal open. Reloading this tab restores your edit during this session. Export before closing.</p>
+  </dialog>
+</body>
+</html>

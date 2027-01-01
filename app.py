@@ -12,6 +12,7 @@ from pathlib import Path
 
 import engine
 import local_models
+import sequencing
 
 ROOT = Path(__file__).parent
 ASSETS = {
@@ -71,10 +72,10 @@ def build(sources, brief):
     if warning:
         edit['warnings'].insert(0, warning)
     boards = []
-    for route in range(len(engine.ROUTES)):
-        progress(f'Arranging cut {route + 1} of {len(engine.ROUTES)}')
+    for route, cuts in enumerate(edit['plans']):
+        progress(f'Preparing timeline {route + 1} of {len(engine.ROUTES)}')
         board = []
-        for cut in engine.plan(edit, route):
+        for cut in cuts:
             shot = edit['shots'][cut['id']]
             media = edit['media'][shot['source']]
             board.append(dict(name=Path(media['path']).name, label=shot['label'],
@@ -124,6 +125,22 @@ def filenames():
 
 
 def command(endpoint, data):
+    if endpoint == '/sequence':
+        with lock:
+            if not result or result['id'] != data.get('id') or state['status'] == 'busy':
+                raise ValueError('The cut changed. Reload and choose a completed cut.')
+            view = result
+        prompt, groups = sequencing.make_prompt(view, data)
+        action = data.get('action')
+        if action == 'preview':
+            return dict(prompt=prompt, groups=groups, providers=sequencing.providers())
+        if action == 'parse':
+            reply = data.get('reply')
+        elif action == 'api':
+            reply = sequencing.request_ideas(data.get('provider'), prompt)
+        else:
+            raise ValueError('Choose a sequencing action.')
+        return dict(ideas=sequencing.parse_ideas(reply, groups))
     if endpoint == '/models':
         return dict(models=local_models.discover())
     if endpoint == '/check':
