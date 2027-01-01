@@ -1,6 +1,7 @@
 """Storycut • frame analysis, sequencing and interchange."""
 import av, numpy as np
-import math, json, io, base64, re, csv, urllib.request
+import math, json, io, base64, re, csv
+import local_models
 from fractions import Fraction as F
 from pathlib import Path
 from xml.etree import ElementTree as ET
@@ -77,17 +78,61 @@ def scan(path,notify=lambda msg:None):
     if not shots: raise ValueError('No usable sections longer than 0.24 seconds')
     return info,shots
 
-from local_models import generate as ask
+def ask(model, prompt, images=()):
+    return local_models.generate(model, prompt, images,
+                                 output=local_models.SHOT if images else local_models.SCRIPT)
 
-def prepare(paths,idea,style,seconds,ai,notify=lambda m:None,cached=None,model=None):
+def preview(path):
+    """Read a single source frame for the bin without running a full scan."""
+    with av.open(str(path)) as container:
+        stream = container.streams.video[0]
+        frame = next(container.decode(stream))
+        width = min(320, frame.width)
+        image = frame.reformat(width=width, height=max(1,round(width*frame.height/frame.width)),
+                               format='rgb24').to_image()
+        if frame.rotation:
+            image = image.rotate(frame.rotation, expand=True)
+        image.thumbnail((320,180))
+        duration = stream.duration * stream.time_base if stream.duration else (container.duration or 0)/av.time_base
+        return dict(thumb=jpeg(image), seconds=round(float(duration),2))
+
+def analyze_shots(shots, model, style, idea, notify, vision_cache):
+    # Keep the raw scan immutable so a failed request cannot leak partial AI labels.
+    results = []
+    for i, shot in enumerate(shots):
+        notify(f'Local vision · {model["name"] if model else "Ollama"} · shot {i+1} of {len(shots)}')
+        key = ((model or {}).get('name'), (model or {}).get('digest'), style, idea, shot['thumb'])
+        if vision_cache is not None and key in vision_cache:
+            results.append(vision_cache[key])
+            continue
+        result = ask(model, 'Describe the visible action and setting in up to 12 words. '
+                     'Score relevance to this creative brief from 0 to 1. '
+                     'Return JSON {"caption":"...","fit":0.5}. Brief: '+style+' '+idea, [shot['thumb']])
+        caption = result.get('caption')
+        fit = float(result.get('fit', 'nan'))
+        if not isinstance(caption, str) or not caption.strip() or not math.isfinite(fit):
+            raise ValueError('Invalid shot description or relevance score.')
+        entry = (caption.strip()[:120], max(0,min(1,fit)))
+        results.append(entry)
+        if vision_cache is not None:
+            vision_cache[key] = entry
+            if len(vision_cache) > 4096:
+                del vision_cache[next(iter(vision_cache))]
+    for shot, (label, fit) in zip(shots, results):
+        shot.update(label=label, fit=fit)
+
+def prepare(paths,idea,style,seconds,ai,notify=lambda m:None,cached=None,model=None,vision_cache=None):
     media=[]; shots=[]; warnings=[]
-    for path in paths:
+    for index,path in enumerate(paths):
+        notify(f'Reading clip {index+1} of {len(paths)} · {Path(path).name}')
         try:
-            if cached is not None and path in cached:
-                meta,parts=cached[path]
+            stat=Path(path).stat()
+            signature=(stat.st_size,stat.st_mtime_ns)
+            if cached is not None and path in cached and cached[path][0]==signature:
+                _,meta,parts=cached[path]
             else:
                 meta,parts=scan(path,notify)
-                if cached is not None: cached[path]=meta,parts
+                if cached is not None: cached[path]=signature,meta,parts
             shots.extend(dict(s,source=len(media)) for s in parts)
             media.append(meta)
         except (ValueError,IndexError,OSError,av.error.FFmpegError) as e:
@@ -97,16 +142,12 @@ def prepare(paths,idea,style,seconds,ai,notify=lambda m:None,cached=None,model=N
     d['model']=model['name'] if model else None
     if ai:
         try:
-            for i,s in enumerate(shots):
-                notify(f'Local vision ({d["model"]})  ·  {i+1} of {len(shots)} shots')
-                result=ask(model,'Describe the visible action and setting in up to 12 words. Score relevance to this creative brief from 0 to 1. Return JSON {"caption":"...","fit":0.5}. Brief: '+style+' '+idea,[s['thumb']])
-                s['label']=str(result['caption'])[:120]
-                s['fit']=max(0,min(1,float(result['fit'])))
+            analyze_shots(shots,model,style,idea,notify,vision_cache)
             d['ai']=True
-        except Exception as e:
+        except (ValueError, OSError, KeyError, TypeError) as e:
             warnings.append('Vision unavailable. Using visual analysis and templates. '+str(e)[:160])
-            for s in shots:s['fit']=.5
     d['scripts']=[]
+    d['script_ai']=[]
     for route,name in enumerate(ROUTES):
         cuts=plan(d,route)
         selected=[shots[c['id']] for c in cuts]
@@ -127,14 +168,20 @@ def prepare(paths,idea,style,seconds,ai,notify=lambda m:None,cached=None,model=N
         else:
             if idea and len(idea.split())<=10: lines[0]=idea
         if seconds<8:lines=[idea or [f'Inside {focus}.',f'Remember {mood}?','One day, kept.'][route]]
+        written=False
         if d['ai']:
             notify(f'Writing script {route+1} of 3')
             try:
                 description=' | '.join(s['label'] for s in selected)[:3200]
                 r=ask(model,f'Write a distinctive short {style} voiceover in English. Story arc: {name}. Brief: {idea}. Ordered shots: {description}. Ground it in visible details. Maximum {max(3,int(sum(c["length"] for c in cuts)/15))} words total. Return JSON {{"lines":["..."]}} with 1 to 4 short sentences.')
-                if not isinstance(r['lines'],list) or not any(r['lines']): raise ValueError('Empty script')
-                lines=[str(l) for l in r['lines'][:4]]
-            except Exception as e: warnings.append('Script fallback for '+name+' ('+str(e)[:90]+')')
+                if not isinstance(r.get('lines'),list) or not r['lines'] or not all(
+                    isinstance(line,str) and line.strip() for line in r['lines']):
+                    raise ValueError('Empty or invalid script')
+                lines=[line.strip() for line in r['lines'][:4]]
+                written=True
+            except (ValueError, OSError, KeyError, TypeError) as e:
+                warnings.append('Script fallback for '+name+' ('+str(e)[:90]+')')
+        d['script_ai'].append(written)
         d['scripts'].append('\n'.join(lines))
     return d
 
@@ -189,6 +236,7 @@ def stamp(frame):
     ms=round(frame*1000/30)
     return f'{ms//3600000:02}:{ms//60000%60:02}:{ms//1000%60:02},{ms%1000:03}'
 def export(d,route,order,script,folder):
+    if type(route)!=int or not 0<=route<len(ROUTES):raise ValueError('Choose a story structure')
     cuts=plan(d,route)
     if not order or len(set(order))!=len(order) or not all(type(i)==int and 0<=i<len(cuts) for i in order):raise ValueError('Invalid shot list')
     cuts=[cuts[i] for i in order]
@@ -212,6 +260,7 @@ def export(d,route,order,script,folder):
     spine=sub(seq,'spine')
     offset=0;rows=[]
     for j,c in enumerate(cuts):
+        c['offset']=offset
         s=shots[c['id']];i=s['source'];m=media[i];fps=F(m['fps'])
         sub(spine,'asset-clip',name=Path(m['path']).name,ref='r'+str(2*i+3),offset=seconds(F(offset,30)),
             start=seconds((m['tc']+c['start'])/fps),duration=seconds(F(c['length'],30)))
@@ -232,7 +281,10 @@ def export(d,route,order,script,folder):
         weights=[len(s.split()) for s in lines]
         bounds=[round(total*sum(weights[:i])/sum(weights)) for i in range(len(lines)+1)]
         (folder/'Voiceover.srt').write_text('\n\n'.join(f'{i+1}\n{stamp(bounds[i])} --> {stamp(bounds[i+1])}\n{s}' for i,s in enumerate(lines)),encoding='utf8')
-    (folder/'Analysis.json').write_text(json.dumps(dict(model=d["model"],vision_success=d["ai"],media=media,shots=[{k:v for k,v in s.items() if k!='thumb'} for s in shots],scripts=d['scripts'],selection=cuts),indent=2),encoding='utf8')
+    (folder/'Analysis.json').write_text(json.dumps(dict(model=d["model"],vision_success=d["ai"],
+        script_ai=d['script_ai'],warnings=d['warnings'],media=media,
+        shots=[{k:v for k,v in s.items() if k!='thumb'} for s in shots],
+        scripts=d['scripts'],selected_script=script,route=ROUTES[route],selection=cuts),indent=2),encoding='utf8')
     # The user runs this single line inside Resolve. No external automation server.
     path_literal=json.dumps((folder/'Rough cut.fcpxml').resolve().as_posix(),ensure_ascii=False)
     lua=('local p=assert(resolve:GetProjectManager():GetCurrentProject(),"Open a project first") '
